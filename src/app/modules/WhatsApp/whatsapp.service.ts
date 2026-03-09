@@ -1,5 +1,5 @@
 /* eslint-disable no-console */
-import { Client, LocalAuth, MessageMedia, Message } from "whatsapp-web.js";
+import { Client, LocalAuth, Message } from "whatsapp-web.js";
 import { Server as SocketServer } from "socket.io";
 import qrcode from "qrcode";
 import fs from "fs/promises";
@@ -7,8 +7,10 @@ import path from "path";
 
 import { envVars } from "../../config/env";
 import PQueue from "p-queue";
-import { WhatsAppStatus } from "./whatsapp.types";
+import { SendMessagePayload, SendMessageResult, WhatsAppStatus } from "./whatsapp.types";
 import { logger } from "../../config/logger";
+import { MessageLog } from "../messageLog/messageLog.model";
+import { IMessageLog, MessageStatus } from "../messageLog/messageLog.interface";
 
 class WhatsAppService {
     private client: Client | null = null;
@@ -175,6 +177,60 @@ class WhatsAppService {
 
     isReady(): boolean {
         return this.status === "READY";
+    }
+
+    async sendMessage(payload: SendMessagePayload): Promise<SendMessageResult> {
+        const { to, message } = payload;
+
+        if (!message || !message.trim()) {
+            throw new Error("Message text is required");
+        }
+
+        const normalised = to.replace(/\D/g, "");
+        const chatId = `${normalised}@c.us`;
+
+        const logEntry = await MessageLog.create({
+            to: chatId,
+            message: message as string,
+            status: MessageStatus.PENDING,
+        } as Partial<IMessageLog>);
+
+        const result = await this.messageQueue.add(async (): Promise<SendMessageResult> => {
+            if (!this.client || !this.isReady()) {
+                await MessageLog.findByIdAndUpdate(logEntry._id, {
+                    status: MessageStatus.FAILED,
+                    error: "WhatsApp client not ready",
+                });
+                throw new Error("WhatsApp client is not ready");
+            }
+
+            try {
+                const sentMessage: Message = await this.client.sendMessage(chatId, message);
+
+                await MessageLog.findByIdAndUpdate(logEntry._id, {
+                    status: MessageStatus.SENT,
+                    messageId: sentMessage.id._serialised,
+                    sentAt: new Date(),
+                });
+
+                logger.info(`Message sent to ${chatId}`);
+
+                return {
+                    messageId: sentMessage.id._serialised,
+                    to: chatId,
+                    status: "sent",
+                    timestamp: new Date(),
+                };
+            } catch (err: any) {
+                await MessageLog.findByIdAndUpdate(logEntry._id, {
+                    status: MessageStatus.FAILED,
+                    error: err.message,
+                });
+                throw err;
+            }
+        });
+
+        return result as SendMessageResult;
     }
 
     async disconnect(restart = true): Promise<string | null> {

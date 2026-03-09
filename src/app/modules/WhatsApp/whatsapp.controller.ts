@@ -37,6 +37,26 @@ export const WhatsAppController = {
     });
   }),
 
+  sendTextMessage: catchAsync(async (req: Request, res: Response) => {
+    const { to, message } = req.body;
+
+    if (!whatsAppService.isReady()) {
+      throw new AppError(
+        httpStatus.SERVICE_UNAVAILABLE,
+        `WhatsApp is not ready. Current status: ${whatsAppService.getStatus()}`
+      );
+    }
+
+    const result = await whatsAppService.sendMessage({ to, message });
+
+    sendResponse(res, {
+      success: true,
+      statusCode: httpStatus.OK,
+      message: "Text message sent successfully",
+      data: result,
+    });
+  }),
+
   disconnect: catchAsync(async (_req: Request, res: Response) => {
     await whatsAppService.disconnect();
     sendResponse(res, {
