@@ -1,9 +1,10 @@
-
 import { createServer } from 'http';
 import mongoose from 'mongoose';
 import app from './app';
 import { envVars } from './app/config/env';
 import { initSocket } from './app/socket/socket';
+import { whatsAppService } from './app/modules/WhatsApp/whatsapp.service';
+
 
 let httpServer: ReturnType<typeof createServer>;
 
@@ -52,7 +53,10 @@ const shutdown = (signal: string) => {
 };
 
 process.on('SIGTERM', () => shutdown('SIGTERM'));
-process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGINT', async () => {
+  await whatsAppService.shutdown();
+  process.exit(0);
+});
 
 process.on('unhandledRejection', (reason) => {
   console.error('Unhandled Rejection:', reason);
