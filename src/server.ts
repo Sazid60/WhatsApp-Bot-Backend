@@ -1,8 +1,9 @@
-/* eslint-disable no-console */
+
 import { createServer } from 'http';
 import mongoose from 'mongoose';
 import app from './app';
 import { envVars } from './app/config/env';
+import { initSocket } from './app/socket/socket';
 
 let httpServer: ReturnType<typeof createServer>;
 
@@ -11,8 +12,9 @@ const startServer = async () => {
     await mongoose.connect(envVars.DB_URL);
     console.log('MongoDB connected');
 
-    
+
     httpServer = createServer(app);
+    initSocket(httpServer);
 
     httpServer.listen(envVars.PORT, () => {
       console.log(`Server running on port ${envVars.PORT} [${envVars.NODE_ENV}]`);
@@ -24,7 +26,9 @@ const startServer = async () => {
   }
 };
 
-void startServer();
+(async () => {
+  await startServer();
+})();
 
 const shutdown = (signal: string) => {
   console.log(`${signal} received. Graceful shutdown...`);
