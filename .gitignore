@@ -3,3 +3,4 @@ dist
 .env
 logs
 .wwebjs_auth
+.wwebjs_cache

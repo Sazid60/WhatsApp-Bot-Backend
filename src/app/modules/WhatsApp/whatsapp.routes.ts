@@ -7,6 +7,6 @@ const router = Router();
 router.get("/status", WhatsAppController.getStatus);
 router.get("/qr", WhatsAppController.getQr);
 
-
+router.get("/logs",  WhatsAppController.getLogs);
 
 export const WhatsAppRoutes = router;

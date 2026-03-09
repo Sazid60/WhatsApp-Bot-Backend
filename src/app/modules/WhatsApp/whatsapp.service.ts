@@ -130,7 +130,7 @@ class WhatsAppService {
             return;
         }
 
-        const delay = Math.min(1000 * 2 ** this.reconnectAttempts, 30000); 
+        const delay = Math.min(1000 * 2 ** this.reconnectAttempts, 30000);
         this.reconnectAttempts++;
         logger.info(`Reconnecting in ${delay / 1000}s (attempt ${this.reconnectAttempts}/${this.maxReconnectAttempts})`);
 
@@ -166,6 +166,25 @@ class WhatsAppService {
 
     isReady(): boolean {
         return this.status === "READY";
+    }
+
+    async disconnect(): Promise<void> {
+        if (this.reconnectTimer) {
+            clearTimeout(this.reconnectTimer);
+            this.reconnectTimer = null;
+        }
+        this.reconnectAttempts = this.maxReconnectAttempts; 
+        await this.destroyClient();
+        this.setStatus("DISCONNECTED");
+        logger.info("WhatsApp client manually disconnected");
+    }
+
+
+    getQueueStats() {
+        return {
+            pending: this.messageQueue.pending,
+            size: this.messageQueue.size,
+        };
     }
 
 }
