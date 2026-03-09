@@ -1,5 +1,6 @@
 import { Server } from 'http';
 import app from './app';
+import { envVars } from './app/config/env';
 
 
 
@@ -10,8 +11,8 @@ async function bootstrap() {
   try {
 
 
-    server = app.listen(5000, () => {
-      console.log(`Server is running on http://localhost:5000`);
+    server = app.listen(envVars.PORT, () => {
+      console.log(`Server is running on http://localhost:${envVars.PORT}`);
     });
 
     console.log("Node runtime version:", process.version);
