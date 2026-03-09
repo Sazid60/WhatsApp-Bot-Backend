@@ -19,9 +19,7 @@ const loadEnvVariables = (): IEnvConfig => {
     const isTest = process.env.NODE_ENV === "test";
 
     const required: string[] = [
-        "PORT", "DB_URL", "NODE_ENV", "BCRYPT_SALT_ROUND",
-        "JWT_ACCESS_EXPIRES", "JWT_ACCESS_SECRET", "ADMIN_EMAIL", "ADMIN_PASSWORD",
-        "JWT_REFRESH_SECRET", "JWT_REFRESH_EXPIRES", "EXPRESS_SESSION_SECRET",
+        "PORT", "DB_URL", "NODE_ENV", "EXPRESS_SESSION_SECRET",
         "FRONTEND_URL", "CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET",
         "WHATSAPP_SESSION_PATH"
     ];

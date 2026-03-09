@@ -1,48 +1,65 @@
-import { Server } from 'http';
+
+import { createServer } from 'http';
+import mongoose from 'mongoose';
 import app from './app';
+import { envVars } from './app/config/env';
+import { initSocket } from './app/socket/socket';
 
+let httpServer: ReturnType<typeof createServer>;
 
-
-async function bootstrap() {
-
-  let server: Server;
-
+const startServer = async () => {
   try {
+    await mongoose.connect(envVars.DB_URL);
+    console.log('MongoDB connected');
 
 
-    server = app.listen(5000, () => {
-      console.log(`Server is running on http://localhost:5000`);
-    });
+    httpServer = createServer(app);
+    initSocket(httpServer);
 
-    console.log("Node runtime version:", process.version);
- 
-    const exitHandler = () => {
-      if (server) {
-        server.close(() => {
-          console.log('Server closed gracefully.');
-          process.exit(1); 
-        });
-      } else {
-        process.exit(1);
-      }
-    };
-
-
-    process.on('unhandledRejection', (error) => {
-      console.log('Unhandled Rejection is detected, we are closing our server...');
-      if (server) {
-        server.close(() => {
-          console.log(error);
-          process.exit(1);
-        });
-      } else {
-        process.exit(1);
-      }
+    httpServer.listen(envVars.PORT, () => {
+      console.log(`Server running on port ${envVars.PORT} [${envVars.NODE_ENV}]`);
+      console.log('Node runtime version:', process.version);
     });
   } catch (error) {
-    console.error('Error during server startup:', error);
+    console.error('Failed to start server:', error);
     process.exit(1);
   }
-}
+};
 
-bootstrap();
+(async () => {
+  await startServer();
+})();
+
+const shutdown = (signal: string) => {
+  console.log(`${signal} received. Graceful shutdown...`);
+
+  if (!httpServer) {
+    process.exit(0);
+  }
+
+  httpServer.close(async () => {
+    console.log('HTTP server closed');
+
+    try {
+      await mongoose.connection.close();
+      console.log('MongoDB connection closed');
+      process.exit(0);
+    } catch (error) {
+      console.error('Error while closing MongoDB connection:', error);
+      process.exit(1);
+    }
+  });
+};
+
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
+
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled Rejection:', reason);
+  shutdown('unhandledRejection');
+});
+
+process.on('uncaughtException', (error) => {
+  console.error('Uncaught Exception:', error);
+  shutdown('uncaughtException');
+});
