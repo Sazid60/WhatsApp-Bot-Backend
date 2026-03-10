@@ -64,7 +64,8 @@ class WhatsAppService {
     private async removeSessionFiles() {
         const targets = [
             path.resolve(process.cwd(), envVars.WHATSAPP_SESSION_PATH),
-            path.resolve(process.cwd(), envVars.WHATSAPP_SESSION_AUTH_CACHE_PATH),
+            path.resolve(process.cwd(), ".wwebjs_auth"),
+            path.resolve(process.cwd(), ".wwebjs_cache"),
         ];
 
         await Promise.all(
