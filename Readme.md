@@ -148,8 +148,8 @@ Frontend Receives Updates
 ### Installation
 - clone the repository 
 ```
-git clone https://github.com/Sazid60/your-repo.git
-cd your-repo
+git clone https://github.com/Sazid60/WhatsApp-Bot-Backend.git
+cd WhatsApp-Bot-Backend
 ```
 - Install dependencies
   
