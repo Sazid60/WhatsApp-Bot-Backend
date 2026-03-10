@@ -1,10 +1,3 @@
-// Type stubs for packages not yet installed in this environment.
-// After running `npm install`, these are replaced by the real type definitions.
-
-declare module 'winston' {
-  const winston: any;
-  export = winston;
-}
 
 declare module 'socket.io' {
   export class Server {
