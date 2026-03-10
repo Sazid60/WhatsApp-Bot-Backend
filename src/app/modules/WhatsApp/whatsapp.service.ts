@@ -10,6 +10,8 @@ import PQueue from "p-queue";
 import { SendMessagePayload, SendMessageResult, WhatsAppStatus } from "./whatsapp.types";
 import { MessageLog } from "../messageLog/messageLog.model";
 import { IMessageLog, MessageStatus } from "../messageLog/messageLog.interface";
+import AppError from "../../errorHelpers/AppError";
+import httpStatus from "http-status-codes";
 
 class WhatsAppService {
     private client: Client | null = null;
@@ -19,7 +21,7 @@ class WhatsAppService {
     private reconnectAttempts = 0;
     private readonly maxReconnectAttempts = 5;
     private reconnectTimer: NodeJS.Timeout | null = null;
-    private messageQueue = new PQueue({ concurrency: 5 });
+    private readonly messageQueue = new PQueue({ concurrency: 5 });
     private autoReconnect = true;
 
     initialize(io: SocketServer) {
@@ -62,8 +64,7 @@ class WhatsAppService {
     private async removeSessionFiles() {
         const targets = [
             path.resolve(process.cwd(), envVars.WHATSAPP_SESSION_PATH),
-            path.resolve(process.cwd(), ".wwebjs_auth"),
-            path.resolve(process.cwd(), ".wwebjs_cache"),
+            path.resolve(process.cwd(), envVars.WHATSAPP_SESSION_AUTH_CACHE_PATH),
         ];
 
         await Promise.all(
@@ -174,39 +175,74 @@ class WhatsAppService {
         return this.qrDataUrl;
     }
 
+    getQrOrThrow(): string {
+        if (!this.qrDataUrl) {
+            throw new AppError(
+                httpStatus.NOT_FOUND,
+                "QR code not available. WhatsApp may already be authenticated or not yet initialised.",
+            );
+        }
+
+        return this.qrDataUrl;
+    }
+
     isReady(): boolean {
         return this.status === "READY";
     }
 
+    private ensureReady(): void {
+        if (!this.client || !this.isReady()) {
+            throw new AppError(
+                httpStatus.SERVICE_UNAVAILABLE,
+                `WhatsApp is not ready. Current status: ${this.getStatus()}`,
+            );
+        }
+    }
+
+    private getErrorMessage(error: unknown): string {
+        if (error instanceof Error) {
+            return error.message;
+        }
+
+        return "Failed to send WhatsApp message";
+    }
+
+    private async updateLogStatus(logId: string | undefined, update: Partial<IMessageLog>): Promise<void> {
+        if (!logId) return;
+        await MessageLog.findByIdAndUpdate(logId, update);
+    }
+
     async sendMessage(payload: SendMessagePayload): Promise<SendMessageResult> {
         const { to, message } = payload;
-
-        if (!message || !message.trim()) {
-            throw new Error("Message text is required");
-        }
+        this.ensureReady();
 
         const normalised = to.replace(/\D/g, "");
         const chatId = `${normalised}@c.us`;
 
         const logEntry = await MessageLog.create({
             to: chatId,
-            message: message as string,
+            message,
             status: MessageStatus.PENDING,
         } as Partial<IMessageLog>);
 
         const result = await this.messageQueue.add(async (): Promise<SendMessageResult> => {
             if (!this.client || !this.isReady()) {
-                await MessageLog.findByIdAndUpdate(logEntry._id, {
+                await this.updateLogStatus(logEntry._id, {
                     status: MessageStatus.FAILED,
                     error: "WhatsApp client not ready",
                 });
-                throw new Error("WhatsApp client is not ready");
+                this.ensureReady();
+            }
+
+            const client = this.client;
+            if (!client) {
+                throw new AppError(httpStatus.SERVICE_UNAVAILABLE, "WhatsApp client is not ready");
             }
 
             try {
-                const sentMessage: Message = await this.client.sendMessage(chatId, message);
+                const sentMessage: Message = await client.sendMessage(chatId, message);
 
-                await MessageLog.findByIdAndUpdate(logEntry._id, {
+                await this.updateLogStatus(logEntry._id, {
                     status: MessageStatus.SENT,
                     messageId: sentMessage.id._serialised,
                     sentAt: new Date(),
@@ -220,16 +256,23 @@ class WhatsAppService {
                     status: "sent",
                     timestamp: new Date(),
                 };
-            } catch (err: any) {
-                await MessageLog.findByIdAndUpdate(logEntry._id, {
+            } catch (err: unknown) {
+                const errorMessage = this.getErrorMessage(err);
+
+                await this.updateLogStatus(logEntry._id, {
                     status: MessageStatus.FAILED,
-                    error: err.message,
+                    error: errorMessage,
                 });
-                throw err;
+
+                if (err instanceof AppError) {
+                    throw err;
+                }
+
+                throw new AppError(httpStatus.INTERNAL_SERVER_ERROR, errorMessage);
             }
         });
 
-        return result as SendMessageResult;
+        return result;
     }
 
     async disconnect(restart = true): Promise<string | null> {

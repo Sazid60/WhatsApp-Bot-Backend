@@ -8,7 +8,7 @@ export type WhatsAppStatus =
 
 export interface SendMessagePayload {
   to: string;
-  message?: string;
+  message: string;
 }
 
 export interface SendMessageResult {
