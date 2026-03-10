@@ -18,6 +18,6 @@ router.post(
 );
 
 router.delete("/disconnect", WhatsAppController.disconnect);
-router.get("/logs",  WhatsAppController.getLogs);
+
 
 export const WhatsAppRoutes = router;
