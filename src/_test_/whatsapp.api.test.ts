@@ -4,6 +4,8 @@ import app from "../app";
 import { whatsAppService } from "../app/modules/WhatsApp/whatsapp.service";
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import type { SendMessageResult } from "../app/modules/WhatsApp/whatsapp.types";
+import AppError from "../app/errorHelpers/AppError";
+import httpStatus from "http-status-codes";
 
 
 
@@ -26,6 +28,7 @@ jest.mock("../app/modules/WhatsApp/whatsapp.service", () => ({
         sendMessage: jest.fn(),
         getStatus: jest.fn(),
         getQr: jest.fn(),
+        getQrOrThrow: jest.fn(),
         getQueueStats: jest.fn(),
         disconnect: jest.fn(),
     },
@@ -39,6 +42,7 @@ describe("WhatsApp API - send message", () => {
         mockedWhatsAppService.isReady.mockReturnValue(true);
         mockedWhatsAppService.getStatus.mockReturnValue("READY");
         mockedWhatsAppService.getQr.mockReturnValue("data:image/png;base64,abc123");
+        mockedWhatsAppService.getQrOrThrow.mockReturnValue("data:image/png;base64,abc123");
         mockedWhatsAppService.getQueueStats.mockReturnValue({ pending: 0, size: 0 });
         mockedWhatsAppService.disconnect.mockResolvedValue(null);
 
@@ -108,8 +112,12 @@ describe("WhatsApp API - send message", () => {
     });
 
     it("should return 503 when WhatsApp is not ready", async () => {
-        mockedWhatsAppService.isReady.mockReturnValue(false);
-        mockedWhatsAppService.getStatus.mockReturnValue("DISCONNECTED");
+        mockedWhatsAppService.sendMessage.mockRejectedValueOnce(
+            new AppError(
+                httpStatus.SERVICE_UNAVAILABLE,
+                "WhatsApp is not ready. Current status: DISCONNECTED",
+            ),
+        );
 
         const res = await request(app).post("/api/v1/whatsapp/send/text").send({
             to: "8801712345678",
@@ -117,7 +125,7 @@ describe("WhatsApp API - send message", () => {
         });
 
         expect(res.status).toBe(503);
-        expect(whatsAppService.sendMessage).not.toHaveBeenCalled();
+        expect(whatsAppService.sendMessage).toHaveBeenCalledTimes(1);
     });
 
     it("should return 500 when sendMessage throws", async () => {
@@ -147,7 +155,7 @@ describe("WhatsApp API - send message", () => {
     });
 
     it("should get QR when available", async () => {
-        mockedWhatsAppService.getQr.mockReturnValue("data:image/png;base64,abc123");
+        mockedWhatsAppService.getQrOrThrow.mockReturnValue("data:image/png;base64,abc123");
 
         const res = await request(app).get("/api/v1/whatsapp/qr");
 
@@ -157,7 +165,12 @@ describe("WhatsApp API - send message", () => {
     });
 
     it("should return 404 when QR is not available", async () => {
-        mockedWhatsAppService.getQr.mockReturnValue(null);
+        mockedWhatsAppService.getQrOrThrow.mockImplementation(() => {
+            throw new AppError(
+                httpStatus.NOT_FOUND,
+                "QR code not available. WhatsApp may already be authenticated or not yet initialised.",
+            );
+        });
 
         const res = await request(app).get("/api/v1/whatsapp/qr");
 

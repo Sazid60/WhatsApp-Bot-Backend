@@ -3,8 +3,6 @@ import httpStatus from "http-status-codes";
 import { catchAsync } from "../../utils/catchAsync";
 import { sendResponse } from "../../utils/sendResponse";
 import { whatsAppService } from "./whatsapp.service";
-import AppError from "../../errorHelpers/AppError";
-
 
 export const WhatsAppController = {
   getStatus: catchAsync(async (_req: Request, res: Response) => {
@@ -21,13 +19,8 @@ export const WhatsAppController = {
   }),
 
   getQr: catchAsync(async (_req: Request, res: Response) => {
-    const qr = whatsAppService.getQr();
-    if (!qr) {
-      throw new AppError(
-        httpStatus.NOT_FOUND,
-        "QR code not available. WhatsApp may already be authenticated or not yet initialised."
-      );
-    }
+    const qr = whatsAppService.getQrOrThrow();
+
     sendResponse(res, {
       success: true,
       statusCode: httpStatus.OK,
@@ -38,13 +31,6 @@ export const WhatsAppController = {
 
   sendTextMessage: catchAsync(async (req: Request, res: Response) => {
     const { to, message } = req.body;
-
-    if (!whatsAppService.isReady()) {
-      throw new AppError(
-        httpStatus.SERVICE_UNAVAILABLE,
-        `WhatsApp is not ready. Current status: ${whatsAppService.getStatus()}`
-      );
-    }
 
     const result = await whatsAppService.sendMessage({ to, message });
 
@@ -65,5 +51,4 @@ export const WhatsAppController = {
       data: null,
     });
   }),
-
 };
