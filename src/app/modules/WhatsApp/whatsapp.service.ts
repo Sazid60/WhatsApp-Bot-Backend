@@ -8,7 +8,6 @@ import path from "path";
 import { envVars } from "../../config/env";
 import PQueue from "p-queue";
 import { SendMessagePayload, SendMessageResult, WhatsAppStatus } from "./whatsapp.types";
-import { logger } from "../../config/logger";
 import { MessageLog } from "../messageLog/messageLog.model";
 import { IMessageLog, MessageStatus } from "../messageLog/messageLog.interface";
 
@@ -30,7 +29,7 @@ class WhatsAppService {
     }
 
     private createClient() {
-        logger.info("Initializing WhatsApp client…");
+        console.log("Initializing WhatsApp client…");
         this.setStatus("INITIALIZING");
 
         this.client = new Client({
@@ -54,7 +53,7 @@ class WhatsAppService {
 
         this.attachEvents();
         this.client.initialize().catch((err) => {
-            logger.error("Client init error:", err);
+            console.error("Client init error:", err);
             this.setStatus("DISCONNECTED");
             this.scheduleReconnect();
         });
@@ -78,7 +77,7 @@ class WhatsAppService {
         if (!this.client) return;
 
         this.client.on("qr", async (qr: string) => {
-            logger.info("QR code received");
+            console.log("QR code received");
             this.setStatus("QR_READY");
             try {
                 const [qrDataUrl, terminalQr] = await Promise.all([
@@ -91,12 +90,12 @@ class WhatsAppService {
                 console.log("\nScan this WhatsApp QR from terminal:\n");
                 console.log(terminalQr);
             } catch (err) {
-                logger.error("QR generation failed:", err);
+                console.error("QR generation failed:", err);
             }
         });
 
         this.client.on("disconnected", (reason: string) => {
-            logger.warn("WhatsApp disconnected:", reason);
+            console.warn("WhatsApp disconnected:", reason);
             this.setStatus("DISCONNECTED");
             this.qrDataUrl = null;
             this.io?.emit("whatsapp:disconnected", { reason });
@@ -104,20 +103,20 @@ class WhatsAppService {
         });
 
         this.client.on("authenticated", () => {
-            logger.info("WhatsApp authenticated");
+            console.log("WhatsApp authenticated");
             this.setStatus("AUTHENTICATED");
             this.qrDataUrl = null;
             this.reconnectAttempts = 0;
         });
 
         this.client.on("auth_failure", (msg: string) => {
-            logger.error("WhatsApp auth failure:", msg);
+            console.error("WhatsApp auth failure:", msg);
             this.setStatus("AUTH_FAILURE");
             this.io?.emit("whatsapp:auth_failure", { message: msg });
         });
 
         this.client.on("ready", () => {
-            logger.info("WhatsApp client is READY");
+            console.log("WhatsApp client is READY");
             this.setStatus("READY");
             this.reconnectAttempts = 0;
         });
@@ -127,18 +126,18 @@ class WhatsAppService {
         if (!this.autoReconnect) return;
 
         if (this.reconnectTimer) {
-            logger.debug("Reconnect already scheduled; skipping duplicate request");
+            console.debug("Reconnect already scheduled; skipping duplicate request");
             return;
         }
 
         if (this.reconnectAttempts >= this.maxReconnectAttempts) {
-            logger.error("Max reconnect attempts reached. Giving up.");
+            console.error("Max reconnect attempts reached. Giving up.");
             return;
         }
 
         const delay = Math.min(1000 * 2 ** this.reconnectAttempts, 30000);
         this.reconnectAttempts++;
-        logger.info(`Reconnecting in ${delay / 1000}s (attempt ${this.reconnectAttempts}/${this.maxReconnectAttempts})`);
+        console.log(`Reconnecting in ${delay / 1000}s (attempt ${this.reconnectAttempts}/${this.maxReconnectAttempts})`);
 
         this.reconnectTimer = setTimeout(() => {
             this.reconnectTimer = null;
@@ -165,7 +164,7 @@ class WhatsAppService {
     private setStatus(status: WhatsAppStatus) {
         this.status = status;
         this.io?.emit("whatsapp:status", { status });
-        logger.info(`WhatsApp status → ${status}`);
+        console.log(`WhatsApp status → ${status}`);
     }
     getStatus(): WhatsAppStatus {
         return this.status;
@@ -213,7 +212,7 @@ class WhatsAppService {
                     sentAt: new Date(),
                 });
 
-                logger.info(`Message sent to ${chatId}`);
+                console.log(`Message sent to ${chatId}`);
 
                 return {
                     messageId: sentMessage.id._serialised,
@@ -244,7 +243,7 @@ class WhatsAppService {
         await this.destroyClient(true);
         this.qrDataUrl = null;
         this.setStatus("DISCONNECTED");
-        logger.info("WhatsApp client manually disconnected");
+        console.log("WhatsApp client manually disconnected");
 
         if (restart) {
             this.reconnectAttempts = 0;
@@ -265,7 +264,7 @@ class WhatsAppService {
         await this.destroyClient(false);
         this.qrDataUrl = null;
         this.setStatus("DISCONNECTED");
-        logger.info("WhatsApp service stopped for server shutdown");
+        console.log("WhatsApp service stopped for server shutdown");
     }
 
     getQueueStats() {

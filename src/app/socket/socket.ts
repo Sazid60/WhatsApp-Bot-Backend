@@ -2,7 +2,7 @@ import { Server as HttpServer } from "http";
 import { Server as SocketServer } from "socket.io";
 import { envVars } from "../config/env";
 import { whatsAppService } from "../modules/WhatsApp/whatsapp.service";
-import { logger } from "../config/logger";
+
 
 let io: SocketServer | null = null;
 
@@ -17,14 +17,14 @@ export const initSocket = (httpServer: HttpServer): SocketServer => {
   });
 
   io.on("connection", (socket) => {
-    logger.info(`Socket connected: ${socket.id}`);
+    console.log(`Socket connected: ${socket.id}`);
     socket.emit("whatsapp:status", { status: whatsAppService.getStatus() });
     const currentQr = whatsAppService.getQr();
     if (currentQr) {
       socket.emit("whatsapp:qr", { qr: currentQr });
     }
     socket.on("disconnect", () => {
-      logger.info(`Socket disconnected: ${socket.id}`);
+      console.log(`Socket disconnected: ${socket.id}`);
     });
     socket.on("whatsapp:request_status", () => {
       socket.emit("whatsapp:status", { status: whatsAppService.getStatus() });
@@ -35,7 +35,7 @@ export const initSocket = (httpServer: HttpServer): SocketServer => {
 
   whatsAppService.initialize(io);
 
-  logger.info("Socket.IO initialised");
+  console.log("Socket.IO initialised");
   return io;
 };
 

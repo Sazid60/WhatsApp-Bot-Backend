@@ -7,9 +7,6 @@ interface IEnvConfig {
     NODE_ENV: "development" | "production" | "test";
     EXPRESS_SESSION_SECRET: string;
     FRONTEND_URL: string;
-    CLOUDINARY_CLOUD_NAME: string;
-    CLOUDINARY_API_KEY: string;
-    CLOUDINARY_API_SECRET: string;
     WHATSAPP_SESSION_PATH: string;
 }
 
@@ -20,7 +17,7 @@ const loadEnvVariables = (): IEnvConfig => {
 
     const required: string[] = [
         "PORT", "DB_URL", "NODE_ENV", "EXPRESS_SESSION_SECRET",
-        "FRONTEND_URL", "CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET",
+        "FRONTEND_URL",
         "WHATSAPP_SESSION_PATH"
     ];
 
@@ -39,9 +36,6 @@ const loadEnvVariables = (): IEnvConfig => {
         EXPRESS_SESSION_SECRET: process.env.EXPRESS_SESSION_SECRET as string,
         FRONTEND_URL: process.env.FRONTEND_URL as string,
         WHATSAPP_SESSION_PATH: process.env.WHATSAPP_SESSION_PATH as string,
-        CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME as string,
-        CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY as string,
-        CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET as string,
     };
 }
 
