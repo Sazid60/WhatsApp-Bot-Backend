@@ -8,7 +8,6 @@ interface IEnvConfig {
     EXPRESS_SESSION_SECRET: string;
     FRONTEND_URL: string;
     WHATSAPP_SESSION_PATH: string;
-    WHATSAPP_SESSION_AUTH_CACHE_PATH: string;
 }
 
 
@@ -20,7 +19,6 @@ const loadEnvVariables = (): IEnvConfig => {
         "PORT", "DB_URL", "NODE_ENV", "EXPRESS_SESSION_SECRET",
         "FRONTEND_URL",
         "WHATSAPP_SESSION_PATH",
-        "WHATSAPP_SESSION_AUTH_CACHE_PATH",
     ];
 
     if (!isTest) {
@@ -38,7 +36,6 @@ const loadEnvVariables = (): IEnvConfig => {
         EXPRESS_SESSION_SECRET: process.env.EXPRESS_SESSION_SECRET as string,
         FRONTEND_URL: process.env.FRONTEND_URL as string,
         WHATSAPP_SESSION_PATH: process.env.WHATSAPP_SESSION_PATH as string,
-        WHATSAPP_SESSION_AUTH_CACHE_PATH: process.env.WHATSAPP_SESSION_AUTH_CACHE_PATH as string,
 
     };
 }

@@ -14,7 +14,6 @@ const app = express()
 
 
 app.use(express.json({ limit: "50mb" }));
-app.use(express.urlencoded({ extended: true, limit: "50mb" }));
 app.set("trust proxy", 1);
 
 app.use(express.urlencoded({ extended: true }))
